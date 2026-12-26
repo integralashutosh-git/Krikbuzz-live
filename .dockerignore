@@ -1,0 +1,7 @@
+.env
+.git
+.local-tunnel.*
+target
+.idea
+.vscode
+*.log
