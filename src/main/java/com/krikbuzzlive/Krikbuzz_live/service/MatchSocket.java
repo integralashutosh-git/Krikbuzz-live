@@ -9,6 +9,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.connection.Message;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.listener.ChannelTopic;
@@ -29,9 +30,11 @@ class MatchSocket extends TextWebSocketHandler {
     private final ObjectMapper json;
     private final BallRepository balls;
     private final StringRedisTemplate redis;
+    private final boolean redisEnabled;
 
-    MatchSocket(ObjectMapper json, BallRepository balls, StringRedisTemplate redis) {
-        this.json = json; this.balls = balls; this.redis = redis;
+    MatchSocket(ObjectMapper json, BallRepository balls, StringRedisTemplate redis,
+            @Value("${app.redis-listener-enabled:true}") boolean redisEnabled) {
+        this.json = json; this.balls = balls; this.redis = redis; this.redisEnabled = redisEnabled;
     }
 
     @Override public void afterConnectionEstablished(WebSocketSession session) throws Exception {
@@ -65,6 +68,7 @@ class MatchSocket extends TextWebSocketHandler {
     }
 
     void publish(Map<String, Object> event) {
+        if (!redisEnabled) { broadcast(jsonString(event)); return; }
         try { redis.convertAndSend("match:demo", json.writeValueAsString(event)); }
         catch (Exception e) { broadcast(jsonString(event)); }
     }

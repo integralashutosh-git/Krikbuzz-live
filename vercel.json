@@ -15,12 +15,5 @@
     { "source": "/api/(.*)", "destination": { "service": "api" } },
     { "source": "/ws", "destination": { "service": "api" } },
     { "source": "/(.*)", "destination": { "service": "web" } }
-  ],
-  "daemons": {
-    "match-simulator": {
-      "root": ".",
-      "entrypoint": "Dockerfile.simulator",
-      "instances": { "iad1": 1 }
-    }
-  }
+  ]
 }

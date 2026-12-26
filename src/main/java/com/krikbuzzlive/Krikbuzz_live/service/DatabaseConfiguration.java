@@ -6,10 +6,12 @@ import java.util.Locale;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
+import org.springframework.context.annotation.Profile;
 import org.springframework.core.env.Environment;
 
 /** Normalizes hosted PostgreSQL URLs (postgresql://...) for the JDBC driver. */
 @Configuration
+@Profile("!hackathon")
 class DatabaseConfiguration {
     @Bean
     @Primary

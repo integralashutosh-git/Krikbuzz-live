@@ -6,32 +6,27 @@ A mobile first cricket match centre with live score, persisted ball by ball feed
 
 1. Create an empty **public** GitHub repository after the brief unlock date and push this project.
 2. In Vercel, choose **Add New → Project**, import the GitHub repository, and keep the repository root as the project root.
-3. Connect PostgreSQL and Redis integrations from Vercel Marketplace. This Vercel layout runs the three existing Spring profiles in one API process and uses one PostgreSQL database with the existing entity tables. Use a Redis provider such as Redis Cloud or Upstash.
-4. Add the variables below in Vercel Project Settings for Production, then deploy the `main` branch.
+3. This repository's Vercel API uses the `hackathon` Spring profile. It needs no external PostgreSQL or Redis account; H2 stores demo data in memory and WebSocket fan-out stays in the API process.
+4. Add `JWT_SECRET` in Vercel Project Settings for Production, then deploy the `main` branch. `ADMIN_EMAIL` and `ADMIN_PASSWORD` are optional and only needed to seed an admin login.
 5. Run the health and WebSocket checks against the Vercel deployment URL.
 
-The project uses Vercel Services to route the web client and Java API on one origin. The API runs auth, match, and fan Spring profiles together. Its container listens on port 80, Vercel's default container port. Do not override `PORT` in Vercel Project Settings unless you also change the container listener. `Dockerfile.simulator` runs the match profile separately as a Vercel daemon, with its simulator enabled. The API uses the same match profile with the simulator disabled. Both need the same match database and Redis URL. This preserves one simulator writer and live WebSocket/API access.
+The project uses Vercel Services to route the web client and Java API on one origin. The API runs auth, match, fan, and hackathon Spring profiles together. Its container listens on port 80, Vercel's default container port. The simulator runs in that API process while the instance is active. The Vercel hackathon profile uses in-memory H2 and local WebSocket fan-out, so it needs no database or Redis environment variables.
 
-Vercel Hobby allows 420 GB-hours/month for daemons: one 1 GiB simulator uses that allowance in about 17.5 days. Hobby therefore cannot meet the submission requirement that the match remain live through 31 January. The deployment can run on Hobby until its quota is exhausted; continuous simulator uptime requires a paid Vercel plan. Do not mark the always-live requirement complete on Hobby.
+This is a hackathon demo configuration. H2 data resets when a Vercel instance restarts, and Vercel may start more than one instance; persistent data and cross-instance WebSocket fan-out are not guaranteed. Use the normal PostgreSQL/Redis configuration for a persistent deployment. Vercel Hobby also cannot guarantee an always-running simulator.
 
 ### Vercel project environment variables
 
 | Variable | Value |
 | --- | --- |
-| `JWT_SECRET` | Random secret of at least 32 characters; same value for auth, match, and fan services |
-| `ADMIN_EMAIL` | Private admin account email |
-| `ADMIN_PASSWORD` | Private admin password; startup creates or rotates the admin |
-| `DATABASE_URL` | JDBC URL or provider URL, for example `jdbc:postgresql://host:5432/database?sslmode=require` or `postgresql://user:password@host/database?sslmode=require` |
-| `DATABASE_USER` | PostgreSQL user (optional when embedded in `DATABASE_URL`) |
-| `DATABASE_PASSWORD` | PostgreSQL password (optional when embedded in `DATABASE_URL`) |
-| `REDIS_URL` | Redis connection URL from the Marketplace provider |
-| `MATCH_URL` | `http://localhost:8080` for the combined Vercel API service |
+| `JWT_SECRET` | Random secret of at least 32 characters |
+| `ADMIN_EMAIL` | Optional private admin account email |
+| `ADMIN_PASSWORD` | Optional private admin password; startup creates or rotates the admin |
 | `GEMINI_API_KEY` | Optional Gemini key; use a newly issued key stored only in Vercel |
 | `GEMINI_MODEL` | `gemini-3.5-flash-lite` |
 | `CRICKETDATA_API_KEY` | CricketData account key; set on the API service only |
 | `CRICKETDATA_CACHE_MS` | Optional provider cache TTL; default `900000` (15 minutes) |
 
-Set `DATABASE_URL`, `DATABASE_USER`, `DATABASE_PASSWORD`, `JWT_SECRET`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` for both the `api` service and the `match-simulator` daemon. Set `REDIS_URL` for both. Set `MATCH_URL=http://localhost:8080` on the API service. Set `SIMULATOR_ENABLED=false` for `api` and `SIMULATOR_ENABLED=true` for the daemon; the Dockerfiles include these defaults. Add `GEMINI_API_KEY` and `GEMINI_MODEL` to both services when you have a replacement key. Never commit `.env`, provider keys, or Vercel credentials.
+Set `JWT_SECRET` for the API service. Add `ADMIN_EMAIL` and `ADMIN_PASSWORD` only if you want a seeded admin account. Gemini and CricketData keys are optional provider features. Never commit `.env`, provider keys, or Vercel credentials.
 
 ## CricketData live score integration
 

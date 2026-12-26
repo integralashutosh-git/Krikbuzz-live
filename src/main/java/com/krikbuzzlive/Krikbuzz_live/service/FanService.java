@@ -15,6 +15,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.beans.factory.ObjectProvider;
 import tools.jackson.databind.ObjectMapper;
 
 @Service
@@ -26,11 +27,13 @@ public class FanService {
     private final RestClient match;
     private final StringRedisTemplate redis;
     private final ObjectMapper json;
+    private final ObjectProvider<MatchSocket> matchSocket;
 
     public FanService(PredictionRepository predictions, ChatRepository chat, AiClient ai,
-                  @Value("${app.match-url}") String matchUrl, StringRedisTemplate redis, ObjectMapper json) {
+                  @Value("${app.match-url}") String matchUrl, StringRedisTemplate redis, ObjectMapper json,
+                  ObjectProvider<MatchSocket> matchSocket) {
         this.predictions=predictions; this.chat=chat; this.ai=ai;
-        this.match=RestClient.create(matchUrl); this.redis=redis; this.json=json;
+        this.match=RestClient.create(matchUrl); this.redis=redis; this.json=json; this.matchSocket=matchSocket;
     }
 
     public Map<String, Object> predict(String id, int requestedInnings, int requestedOver, String bucket, Security.Identity user) {
@@ -81,7 +84,9 @@ public class FanService {
         message.matchId=id; message.userId=user.id(); message.name=user.name(); message.text=text; message.createdAt=Instant.now();
         chat.save(message);
         Map<String,Object> event=chatEvent(message);
-        try { redis.convertAndSend("match:demo", json.writeValueAsString(event)); } catch (Exception ignored) { }
+        MatchSocket localSocket=matchSocket.getIfAvailable();
+        if (localSocket != null) localSocket.publish(event);
+        else try { redis.convertAndSend("match:demo", json.writeValueAsString(event)); } catch (Exception ignored) { }
         return event;
     }
 
