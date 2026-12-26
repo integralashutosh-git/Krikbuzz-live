@@ -10,7 +10,7 @@ A mobile first cricket match centre with live score, persisted ball by ball feed
 4. Add the variables below in Vercel Project Settings for Production, then deploy the `main` branch.
 5. Run the health and WebSocket checks against the Vercel deployment URL.
 
-The project uses Vercel Services to route the web client and Java API on one origin. The API runs auth, match, and fan Spring profiles together. `Dockerfile.simulator` runs the match profile separately as a Vercel daemon, with its simulator enabled. The API uses the same match profile with the simulator disabled. Both need the same match database and Redis URL. This preserves one simulator writer and live WebSocket/API access.
+The project uses Vercel Services to route the web client and Java API on one origin. The API runs auth, match, and fan Spring profiles together. Its container listens on port 80, Vercel's default container port. Do not override `PORT` in Vercel Project Settings unless you also change the container listener. `Dockerfile.simulator` runs the match profile separately as a Vercel daemon, with its simulator enabled. The API uses the same match profile with the simulator disabled. Both need the same match database and Redis URL. This preserves one simulator writer and live WebSocket/API access.
 
 Vercel Hobby allows 420 GB-hours/month for daemons: one 1 GiB simulator uses that allowance in about 17.5 days. Hobby therefore cannot meet the submission requirement that the match remain live through 31 January. The deployment can run on Hobby until its quota is exhausted; continuous simulator uptime requires a paid Vercel plan. Do not mark the always-live requirement complete on Hobby.
 
@@ -21,9 +21,9 @@ Vercel Hobby allows 420 GB-hours/month for daemons: one 1 GiB simulator uses tha
 | `JWT_SECRET` | Random secret of at least 32 characters; same value for auth, match, and fan services |
 | `ADMIN_EMAIL` | Private admin account email |
 | `ADMIN_PASSWORD` | Private admin password; startup creates or rotates the admin |
-| `DATABASE_URL` | JDBC URL, for example `jdbc:postgresql://host:5432/database?sslmode=require` |
-| `DATABASE_USER` | PostgreSQL user |
-| `DATABASE_PASSWORD` | PostgreSQL password |
+| `DATABASE_URL` | JDBC URL or provider URL, for example `jdbc:postgresql://host:5432/database?sslmode=require` or `postgresql://user:password@host/database?sslmode=require` |
+| `DATABASE_USER` | PostgreSQL user (optional when embedded in `DATABASE_URL`) |
+| `DATABASE_PASSWORD` | PostgreSQL password (optional when embedded in `DATABASE_URL`) |
 | `REDIS_URL` | Redis connection URL from the Marketplace provider |
 | `MATCH_URL` | `http://localhost:8080` for the combined Vercel API service |
 | `GEMINI_API_KEY` | Optional Gemini key; use a newly issued key stored only in Vercel |
