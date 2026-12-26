@@ -1,101 +1,87 @@
 # Krikbuzz Live
 
-A mobile-first live cricket match centre with a continuously running demo match, reliable replay, predictions, fan chat and grounded match answers.
+A mobile first cricket match centre with live score, persisted ball by ball feed, replay, predictions, fan chat, leaderboard, and match answers grounded in stored data.
 
-## Feature status for judges
+## Push and deploy with GitHub and Vercel
 
-| Area | Status | Evidence or limit |
-| --- | --- | --- |
-| Auth and roles | Implemented | Signup, login, BCrypt, bearer JWT, server-checked admin route |
-| Live feed and score | Implemented | Persisted sequenced balls, legal-over score, HTTP replay |
-| Realtime | Implemented locally | Two Redis-connected hubs; 50 local clients received a ball within 104 ms; temporary tunnel exceeded 1 second |
-| Predictions | Implemented with a race at the lock boundary | Unique per fan/over and automatic 10/3/0 scoring; see `ARCHITECTURE.md` |
-| Fan chat | Implemented with fallback moderation | Realtime fan-out, 5 per 10 seconds, HTTP 422 for blocked text; full AI moderation needs a key |
-| AI | Adapter tested, live provider unverified | Gemini commentary, intent classification, and moderation are optional until a replacement key is configured |
-| Product | Implemented | Mobile UI, reconnecting feed, loading/error states, keyboard labels, installable PWA |
+1. Create an empty **public** GitHub repository after the brief unlock date and push this project.
+2. In Vercel, choose **Add New → Project**, import the GitHub repository, and keep the repository root as the project root.
+3. Connect PostgreSQL and Redis integrations from Vercel Marketplace. This Vercel layout runs the three existing Spring profiles in one API process and uses one PostgreSQL database with the existing entity tables. Use a Redis provider such as Redis Cloud or Upstash.
+4. Add the variables below in Vercel Project Settings for Production, then deploy the `main` branch.
+5. Run the health and WebSocket checks against the Vercel deployment URL.
 
-The currently running Cloudflare Quick Tunnel is a preview, not a qualifying final link: it depends on the developer's computer. The submission form requires the solution to work independently through 31 January.
+The project uses Vercel Services to route the web client and Java API on one origin. The API runs auth, match, and fan Spring profiles together. `Dockerfile.simulator` runs the match profile separately as a Vercel daemon, with its simulator enabled. The API uses the same match profile with the simulator disabled. Both need the same match database and Redis URL. This preserves one simulator writer and live WebSocket/API access.
 
-## Run the full stack
+Vercel Hobby allows 420 GB-hours/month for daemons: one 1 GiB simulator uses that allowance in about 17.5 days. Hobby therefore cannot meet the submission requirement that the match remain live through 31 January. The deployment can run on Hobby until its quota is exhausted; continuous simulator uptime requires a paid Vercel plan. Do not mark the always-live requirement complete on Hobby.
 
-1. Copy `.env.example` to `.env` and replace the passwords and JWT secret.
+### Vercel project environment variables
+
+| Variable | Value |
+| --- | --- |
+| `JWT_SECRET` | Random secret of at least 32 characters; same value for auth, match, and fan services |
+| `ADMIN_EMAIL` | Private admin account email |
+| `ADMIN_PASSWORD` | Private admin password; startup creates or rotates the admin |
+| `DATABASE_URL` | JDBC URL, for example `jdbc:postgresql://host:5432/database?sslmode=require` |
+| `DATABASE_USER` | PostgreSQL user |
+| `DATABASE_PASSWORD` | PostgreSQL password |
+| `REDIS_URL` | Redis connection URL from the Marketplace provider |
+| `MATCH_URL` | `http://localhost:8080` for the combined Vercel API service |
+| `GEMINI_API_KEY` | Optional Gemini key; use a newly issued key stored only in Vercel |
+| `GEMINI_MODEL` | `gemini-3.5-flash-lite` |
+| `CRICKETDATA_API_KEY` | CricketData account key; set on the API service only |
+| `CRICKETDATA_CACHE_MS` | Optional provider cache TTL; default `900000` (15 minutes) |
+
+Set `DATABASE_URL`, `DATABASE_USER`, `DATABASE_PASSWORD`, `JWT_SECRET`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` for both the `api` service and the `match-simulator` daemon. Set `REDIS_URL` for both. Set `MATCH_URL=http://localhost:8080` on the API service. Set `SIMULATOR_ENABLED=false` for `api` and `SIMULATOR_ENABLED=true` for the daemon; the Dockerfiles include these defaults. Add `GEMINI_API_KEY` and `GEMINI_MODEL` to both services when you have a replacement key. Never commit `.env`, provider keys, or Vercel credentials.
+
+## CricketData live score integration
+
+Create your own CricketData account and set `CRICKETDATA_API_KEY` in local `.env` or Vercel's API service environment. The key is sent only by the backend to `https://api.cricapi.com/v1/currentMatches`; it is never returned to the web client. `GET /api/matches/live` returns current match score snapshots for the CricketData matches panel. `CRICKETDATA_CACHE_MS` defaults to 900000 (15 minutes), matching the provider's published 100 requests/day free quota when used by one API instance. Multiple API instances or higher traffic can use more quota, so select a provider plan that fits the deployment. CricketData says registered-key data may be about 30 seconds behind. Its current-match endpoint returns score snapshots, not this app's ordered ball-by-ball event stream; the demo simulator continues to power the required ball feed, predictions, and replay.
+
+## Local development with Docker Compose
+
+1. Copy `.env.example` to `.env`; set the passwords and JWT secret.
 2. Run `docker compose up --build`.
 3. Open `http://localhost:8080`.
 
-An admin is created from `ADMIN_EMAIL` and `ADMIN_PASSWORD`. A demo delivery is generated every 2.5 seconds without manual input. Set `GEMINI_API_KEY` in `.env` to enable Gemini commentary, moderation and Q&A intent classification. The default Gemini model is `gemini-3.5-flash-lite`; `GEMINI_MODEL` can override it. The existing OpenRouter-compatible path remains available through `AI_API_KEY`, `AI_BASE_URL` and `AI_MODEL`. Gemini takes priority when both keys are present. Without a key, deterministic commentary, a local moderation fallback and the main grounded Q&A intents still work.
-
-**Test login:** Use the sign-up dialog to create a fan with an email and password of your choice, then log in with those credentials. The admin account uses `ADMIN_EMAIL` and `ADMIN_PASSWORD` from the private `.env`; admin credentials are not published. `node scripts/auth-smoke.mjs` verifies the configured admin login locally without printing its password.
-
-**AI usage log:** A coding assistant helped implement and review the Java services, client, tests, deployment configuration, and these documents. Runtime Gemini integration was implemented and tested against a local HTTP stub. A real Gemini key has not been configured or verified, so current live commentary is deterministic and chat moderation uses the local fallback. Match answers are built from stored deliveries rather than model-generated statistics. No user key or runtime model response is committed to the repository.
-
-## Public demo deployment
-
-For a temporary no-cost public link from your own computer, keep Docker Desktop and the Compose stack running, then run `cloudflared tunnel --url http://localhost:8080`. Cloudflare prints an HTTPS `trycloudflare.com` URL that serves the complete app, including `/api` and `/ws`. Verify that URL with the smoke scripts. Keep the computer awake and the tunnel process open during judging; the URL changes when a new Quick Tunnel starts and has no uptime guarantee. This route does not need Netlify or a domain.
-
-The backend needs an always-on Docker host for PostgreSQL, Redis, the simulator and WebSockets. A VPS with at least 4 GB RAM and 2 vCPUs is a practical starting point for the demo; 8 GB gives more room for builds and concurrent traffic. Run the existing Compose stack on the VPS and put an HTTPS reverse proxy in front of port 8080. Keep PostgreSQL and Redis private to Docker; neither service publishes a host port. Set `APP_PORT=127.0.0.1:8080` in the VPS `.env` so only the reverse proxy can reach the gateway. Set strong `POSTGRES_PASSWORD`, `JWT_SECRET`, and `ADMIN_PASSWORD` values. Set `WEB_ORIGIN` to the exact Netlify site origin, for example `https://your-site.netlify.app` (no trailing slash). Set `GEMINI_API_KEY` only in the VPS `.env`, which is gitignored. Then run `docker compose up --build -d` and verify `https://your-api-domain/api/health` returns `{"status":"ok"}`.
-
-Netlify publishes only the `web` directory, as defined in `netlify.toml`. In Netlify's build environment, set `API_BASE_URL` to the public HTTPS origin of the VPS gateway, for example `https://your-api-domain`. The build writes that origin into `web/config.js`; the client uses it for HTTP requests and WebSocket connections. The build deliberately fails when `API_BASE_URL` is missing or malformed, to avoid publishing a disconnected client. For local Compose use, the checked-in `web/config.js` has an empty origin, so the browser uses its own host.
-
-After both deployments, run `KRIKBUZZ_URL=https://your-api-domain node scripts/smoke.mjs` and `KRIKBUZZ_URL=https://your-api-domain node scripts/replay-smoke.mjs`, then open the Netlify site on a phone and verify sign-up, predictions, chat and grounded answers. Keep the backend URL available to the judges for direct API and WebSocket contract tests.
-
-## Services
-
-| Service | Responsibility | Storage |
-| --- | --- | --- |
-| Gateway | Static mobile UI, HTTP and WebSocket routing | None |
-| Auth | Signup, login, BCrypt password hashes, signed bearer JWTs, server roles | `krikbuzz_auth` |
-| Match and match-hub | Persisted deliveries, scorecard, simulator, replay, WebSocket fan-out | `krikbuzz_match` |
-| Fan | Predictions, scoring, leaderboard, chat, moderation and Q&A | `krikbuzz_fan` |
-
-The match is served by two independent instances. The primary runs the simulator; both subscribe to Redis pub/sub and deliver events to their own WebSocket clients. PostgreSQL is the source of truth, so a connecting client requests all `seq` values greater than its last seen value before joining the live stream. The frontend reconnects with that `seq` and discards duplicates. Redis pub/sub is transient; replay always comes from PostgreSQL.
-
-The UI is installable as a PWA and caches its shell plus the last successful score and ball feed for an offline view.
-
-Each Spring process launches from the same artifact with a distinct `SPRING_PROFILES_ACTIVE` value. Controllers only exist in their assigned service profile. Each service has its own database; the match instances share the match database. The shared artifact keeps the hackathon setup small while preserving separate processes, scaling and service data ownership.
-
-The Java backend uses the requested layered package layout:
-
-```text
-src/main/java/com/krikbuzzlive/Krikbuzz_live/
-├── KrikbuzzLiveApplication.java
-├── controller/   HTTP endpoints and web configuration
-├── service/      auth, match, fan, AI and WebSocket logic
-└── repository/   JPA entities and persistence interfaces
-```
+Compose starts auth, match, match hub, fan, PostgreSQL, Redis, and Nginx. The Vercel service layout is configured separately in `vercel.json`.
 
 ## API contract
 
 | Method | Path | Notes |
 | --- | --- | --- |
-| GET | `/api/health` | `{"status":"ok"}` |
-| POST | `/api/auth/signup` | `{email,password,name}`; returns `{token,user}` |
-| POST | `/api/auth/login` | `{email,password}`; returns `{token,user}` |
-| GET | `/api/matches` | Lists the live `demo` match |
-| GET | `/api/matches/demo/score` | Current runs, wickets, legal overs, run rate and next-over state |
-| GET | `/api/matches/demo/balls?since=0` | Every recorded delivery with `seq > since` |
-| WS | `/ws?matchId=demo&since=0` | Replay, then JSON `ball`, `commentary` and `chat` events |
-| POST | `/api/matches/demo/predictions` | Bearer token; `{innings,over,bucket}` |
-| GET | `/api/matches/demo/leaderboard` | Scored fan ranking |
-| GET/POST | `/api/matches/demo/chat` | POST requires bearer token and `{text}` |
-| POST | `/api/matches/demo/ask` | `{question}`; returns `{answer}` |
-| POST | `/api/matches/demo/simulate` | Admin bearer token only |
+| GET | `/api/health` | Returns `{"status":"ok"}` |
+| POST | `/api/auth/signup` | `{email,password,name}` |
+| POST | `/api/auth/login` | `{email,password}`; returns bearer token and user |
+| GET | `/api/matches` | Lists the `demo` match |
+| GET | `/api/matches/live` | CricketData current match score snapshots; API key stays server-side |
+| GET | `/api/matches/demo/score` | Current score, legal overs, and run rate |
+| GET | `/api/matches/demo/balls?since=<seq>` | Persisted deliveries after the sequence |
+| WS | `/ws?matchId=demo&since=<seq>` | Ordered catch-up then live ball events |
+| POST | `/api/matches/demo/predictions` | Authenticated `{innings,over,bucket}` |
+| GET | `/api/matches/demo/leaderboard` | Scored prediction ranking |
+| GET/POST | `/api/matches/demo/chat` | Authenticated post `{text}`; 5 messages per 10 seconds |
+| POST | `/api/matches/demo/ask` | `{question}`; answers use stored match data |
+| POST | `/api/matches/demo/simulate` | Admin only |
 
-`over` in prediction requests is zero-based. The UI shows human-readable over numbers. A prediction is accepted for the open next over only, once per fan. It closes as soon as that over begins. Completed overs score 10 for the exact bucket, 3 for an adjacent bucket and 0 otherwise. Wides add runs but do not advance the legal ball count.
+## Demo logins and checks
 
-## Local verification
+Create a fan account in the UI. The private admin account uses Vercel's `ADMIN_EMAIL` and `ADMIN_PASSWORD` variables. Do not publish admin credentials.
 
-Use Java 21+ and run `./mvnw test` or `mvnw.cmd test` on Windows. The tests start real HTTP servers with H2 databases and verify the auth contract, admin-only simulation, persisted ball replay and sequence filtering. `node --check web/app.js` checks the frontend script.
+With the local Compose stack running:
 
-With the Compose stack running, `node scripts/smoke.mjs` checks gateway health and waits for a live WebSocket ball. Set `KRIKBUZZ_CLIENTS=50` to check simultaneous fan-out and require delivery within one second. A local run delivered to all 50 clients with a maximum observed latency of 114 ms.
+- `node scripts/auth-smoke.mjs` checks admin login and verifies anonymous simulation is denied.
+- `node scripts/smoke.mjs` checks health and WebSocket delivery. `KRIKBUZZ_CLIENTS=50` checks 50 clients.
+- `node scripts/replay-smoke.mjs` checks ordered reconnect replay.
+- `mvnw.cmd -q test` runs the Java contract and Gemini adapter tests.
 
-Run `node scripts/auth-smoke.mjs` locally to confirm the configured admin password works and anonymous users cannot simulate a ball. This script reads the gitignored `.env` and does not print credentials.
+## Feature and AI status
 
-Run `node scripts/replay-smoke.mjs` to verify that a reconnecting WebSocket receives missed persisted balls in sequence order.
+Auth/roles, persisted sequence feed, score, reconnect replay, predictions, leaderboard, chat limits, PWA, and grounded Q&A are implemented. Local 50-client fan-out passed within one second. AI commentary, question intent classification, and moderation use Gemini when a key is configured. The Gemini adapter is covered by a local HTTP stub test; live Gemini access has not been verified with a valid private key. Without a key, deterministic commentary, local keyword moderation, and supported grounded Q&A remain active.
 
-## Walkthrough notes
+Bonus UX: installable PWA shell, offline cached demo score and ball replay, browser wicket alerts while the app is open and connected, and microphone input for Ask the Match where browser speech recognition is supported. Wicket alerts use browser notifications; background delivery after closing the app needs a Web Push subscription service and VAPID configuration.
 
-**Missed balls:** Each delivery commits with an increasing database sequence. On reconnect, the client supplies its last sequence. The WebSocket handler sends all later persisted deliveries in order while holding the connection broadcast lock, then registers that client for live events. It filters events at or below the last sent sequence.
+AI usage: an AI coding assistant helped create and review this repository. Runtime model output is not stored in source control. Q&A responses use stored ball data rather than generated match statistics.
 
-**Grounded answers:** Score, run rate, top scorer and latest ball are calculated from stored deliveries. Unsupported questions return a refusal. An optional LLM classifies free-form questions into those known intents and writes one-line commentary from a single ball's facts. It cannot change score data.
+## Architecture
 
-**At 100,000 fans:** The first pressure point is WebSocket connection count and per-instance network output. Add match-hub replicas behind the gateway; Redis distributes new events, while PostgreSQL remains the replay source. For deeper replay history, page the ball endpoint and use read replicas or a cached recent-sequence window. Keep only one simulator writer per match.
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the service diagram, data model, replay design, and trade-offs. Java source uses `controller`, `service`, and `repository` packages.

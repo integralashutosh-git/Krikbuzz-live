@@ -44,6 +44,7 @@ services:
       DATABASE_URL: jdbc:postgresql://postgres:5432/krikbuzz_match
       DATABASE_USER: postgres
       DATABASE_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      REDIS_URL: redis://redis:6379
       REDIS_HOST: redis
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
       SIMULATOR_ENABLED: "true"
@@ -53,6 +54,8 @@ services:
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_BASE_URL: ${GEMINI_BASE_URL:-https://generativelanguage.googleapis.com/v1beta/models}
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
+      CRICKETDATA_API_KEY: ${CRICKETDATA_API_KEY:-}
+      CRICKETDATA_CACHE_MS: ${CRICKETDATA_CACHE_MS:-900000}
       WEB_ORIGIN: ${WEB_ORIGIN:-}
     depends_on:
       postgres: { condition: service_healthy }
@@ -80,6 +83,7 @@ services:
       DATABASE_URL: jdbc:postgresql://postgres:5432/krikbuzz_fan
       DATABASE_USER: postgres
       DATABASE_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      REDIS_URL: redis://redis:6379
       REDIS_HOST: redis
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
       MATCH_URL: http://match:8082

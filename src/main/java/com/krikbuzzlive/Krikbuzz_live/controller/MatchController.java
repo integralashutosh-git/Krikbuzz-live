@@ -1,6 +1,7 @@
 package com.krikbuzzlive.Krikbuzz_live.controller;
 
 import com.krikbuzzlive.Krikbuzz_live.service.MatchService;
+import com.krikbuzzlive.Krikbuzz_live.service.CricketDataService;
 import com.krikbuzzlive.Krikbuzz_live.service.Security;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
@@ -16,7 +17,9 @@ import org.springframework.web.server.ResponseStatusException;
 public class MatchController {
     private final MatchService match;
     private final Security security;
-    public MatchController(MatchService match, Security security) { this.match = match; this.security = security; }
+    private final CricketDataService cricketData;
+    public MatchController(MatchService match, Security security, CricketDataService cricketData) { this.match = match; this.security = security; this.cricketData = cricketData; }
+    @GetMapping("/live") Map<String, Object> liveMatches() { return cricketData.currentMatches(); }
     @GetMapping List<Map<String, Object>> matches() {
         return List.of(Map.of("id", "demo", "status", "LIVE", "teamA", "India", "teamB", "Australia", "score", match.score()));
     }

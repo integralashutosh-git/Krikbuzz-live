@@ -15,12 +15,14 @@
     <div class="shell topbar-inner">
       <a class="brand" href="/" aria-label="Krikbuzz Live home"><span class="brand-mark">K<span>.</span></span><span>Krikbuzz <strong>Live</strong></span></a>
       <nav class="desktop-nav" aria-label="Primary"><a class="active" href="#match">Match centre</a><a href="#predictions">Predictions</a><a href="#community">Community</a></nav>
-      <div class="top-actions"><span id="connection" class="connection"><i></i> Connecting</span><button id="accountButton" class="account-button" type="button">Join the match <span>↗</span></button></div>
+      <div class="top-actions"><span id="connection" class="connection"><i></i> Connecting</span><button id="notificationButton" class="bonus-button" type="button">Enable wicket alerts</button><button id="accountButton" class="account-button" type="button">Join the match <span>↗</span></button></div>
     </div>
   </header>
 
   <main id="match" class="shell">
     <div class="page-intro"><div><p class="eyebrow">THE LIVE MATCH CENTRE</p><h1>Every ball. <em>Every heartbeat.</em></h1><p class="subtitle">A shared front-row seat to the game, live for every fan.</p></div><div class="match-pill"><span class="pulse"></span> LIVE DEMO MATCH</div></div>
+
+    <section class="provider-section" aria-labelledby="providerTitle"><div class="section-heading"><div><p class="eyebrow">REAL WORLD SCORES</p><h2 id="providerTitle">CricketData matches</h2></div><span id="providerUpdated" class="provider-updated">Loading scores…</span></div><div id="providerMatches" class="provider-matches" aria-live="polite"><div class="provider-empty">Loading current matches from CricketData.</div></div><p class="provider-note">Provider score snapshots. Refresh timing depends on CricketData plan and quota.</p></section>
 
     <section class="score-hero" aria-label="Live score">
       <div class="hero-top"><span>INDIA VS AUSTRALIA <span class="sep">/</span> T20 SHOWDOWN</span><span id="lastUpdated">Waiting for first ball</span></div>
@@ -43,14 +45,14 @@
 
     <div id="community" class="community-grid">
       <section class="panel chat-panel"><div class="panel-title"><div><p class="eyebrow">THE STANDS</p><h2>Fan chat</h2></div><span class="online-label"><i></i> LIVE</span></div><div id="chatMessages" class="chat-messages" aria-live="polite"><p class="small-empty">Say hello to fellow fans. Keep it friendly.</p></div><form id="chatForm" class="input-row"><label class="sr-only" for="chatInput">Message</label><input id="chatInput" maxlength="500" placeholder="Cheer with the crowd…" autocomplete="off"><button type="submit" aria-label="Send message">➤</button></form><p id="chatMessage" class="inline-message" role="status"></p></section>
-      <section class="panel ask-panel"><div class="ask-art">✦</div><p class="eyebrow">MATCH INTELLIGENCE</p><h2>Ask the match</h2><p class="panel-copy">Grounded answers from the live score and recorded deliveries.</p><div class="suggestions"><button type="button" data-question="What is the score?">Current score</button><button type="button" data-question="Who is the top scorer?">Top scorer</button><button type="button" data-question="What happened on the last ball?">Last ball</button></div><form id="askForm" class="input-row"><label class="sr-only" for="askInput">Ask a match question</label><input id="askInput" maxlength="300" placeholder="Ask about the match…" autocomplete="off"><button type="submit" aria-label="Ask question">➤</button></form><div id="answer" class="answer" role="status">Ask a question to get a grounded answer.</div></section>
+      <section class="panel ask-panel"><div class="ask-art">✦</div><p class="eyebrow">MATCH INTELLIGENCE</p><h2>Ask the match</h2><p class="panel-copy">Grounded answers from the live score and recorded deliveries.</p><div class="suggestions"><button type="button" data-question="What is the score?">Current score</button><button type="button" data-question="Who is the top scorer?">Top scorer</button><button type="button" data-question="What happened on the last ball?">Last ball</button></div><form id="askForm" class="input-row"><label class="sr-only" for="askInput">Ask a match question</label><input id="askInput" maxlength="300" placeholder="Ask about the match…" autocomplete="off"><button id="voiceAsk" class="voice-button" type="button" aria-label="Ask by voice">🎙</button><button type="submit" aria-label="Ask question">➤</button></form><div id="voiceStatus" class="inline-message" role="status"></div><div id="answer" class="answer" role="status">Ask a question to get a grounded answer.</div></section>
     </div>
   </main>
 
   <footer class="shell footer"><span class="brand-footer">K<span>.</span></span><span>Made for the moments that matter.</span><span>Live data · Real fans · One match</span></footer>
 
   <dialog id="authDialog" class="auth-dialog"><form id="authForm" class="auth-card"><button id="closeDialog" class="close-dialog" type="button" aria-label="Close">×</button><div class="auth-symbol">K<span>.</span></div><p class="eyebrow">JOIN THE ACTION</p><h2 id="authTitle">Create your fan account</h2><p>Predict overs, climb the board and chat with fans.</p><label id="nameLabel">Name<input id="authName" name="name" autocomplete="name" placeholder="Your name"></label><label>Email<input id="authEmail" name="email" type="email" autocomplete="email" required placeholder="you@example.com"></label><label>Password<input id="authPassword" name="password" type="password" autocomplete="current-password" minlength="6" required placeholder="At least 6 characters"></label><button id="authSubmit" class="primary-button" type="submit">Create account <span>→</span></button><p id="authMessage" class="inline-message" role="alert"></p><button id="authToggle" class="text-button" type="button">Already have an account? Log in</button></form></dialog>
-  <script src="/config.js" defer></script>
-  <script src="/app.js" defer></script>
+  <script src="/config.js?v=6" defer></script>
+  <script src="/app.js?v=6" defer></script>
 </body>
 </html>

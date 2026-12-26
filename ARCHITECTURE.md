@@ -2,6 +2,8 @@
 
 ## Deployment view
 
+For Vercel, `vercel.json` routes one Java API service and the static `web/` service on a shared origin. The API service enables Spring profiles `auth,match,fan` and disables the simulator. A separate `match-simulator` daemon runs the `match` profile with simulation enabled. Both Java containers use one PostgreSQL database and the same Redis URL; only the daemon writes simulated balls. The local Docker Compose deployment keeps separate databases and a second match hub.
+
 ```mermaid
 flowchart LR
   Browser[Mobile web client / PWA] -->|HTTP and WebSocket| Gateway[Nginx gateway]
@@ -20,9 +22,13 @@ flowchart LR
   Redis --> Hub
   Match -.->|optional Gemini API| Gemini[Gemini]
   Fan -.->|optional Gemini API| Gemini
+  Browser -->|GET /api/matches/live| Match
+  Match -->|current match snapshots| CricketData[CricketData API]
 ```
 
 The Java artifact has three packages: `controller` for HTTP and gateway-facing configuration, `service` for business rules, and `repository` for JPA entities and storage interfaces. Compose starts the artifact as independent `auth`, `match`, `match-hub`, and `fan` processes using Spring profiles. Match and match-hub intentionally share the match database; only the primary process runs the simulator. Nginx re-resolves Docker service names so container replacement does not leave stale addresses.
+
+CricketData is an optional external score snapshot source. `CricketDataService` calls the provider from the API server, caches the current match list for 15 minutes by default, and normalizes its response for the browser. The provider key is never sent to the browser. This list is separate from the `demo` match because current-match score snapshots do not provide the event sequence required by the app's replayable ball feed.
 
 ## Stored data
 
@@ -52,9 +58,9 @@ When `GEMINI_API_KEY` is configured, Gemini generates a single-line commentary u
 
 ## Trade-offs and limits
 
-- The shared Java artifact and one PostgreSQL container keep the demo simple, while profiles and separate databases provide service ownership. Production would use separately built artifacts, managed databases, and migrations.
+- The local Compose layout uses the shared Java artifact with profiles and separate databases. The Vercel Hobby layout combines the three HTTP profiles into one API process and uses one managed PostgreSQL database because Vercel Services builds this repo as one API container. A paid deployment could split those profiles into separately rooted containers and databases.
 - Replay currently queries the full matching ball history. The demo loops forever, so pagination or a recent-event cache is needed as history grows.
 - The prediction lock checks the match score before inserting into the fan database. A ball can start between those operations, so a strict cross-service lock would require a shared event or transactional coordination.
 - The chat rate limit queries PostgreSQL. A distributed atomic Redis counter would be stronger under high write concurrency.
 - With 100,000 fans, WebSocket connections and outgoing bandwidth are the first bottlenecks. Add hubs behind the gateway; keep one simulator writer and benchmark database replay separately.
-- Cloudflare Quick Tunnel is only a temporary preview. A qualifying submission needs an independent always-on host through 31 January; the current tunnel depends on the local computer and has exceeded the brief's one-second external latency target.
+- Cloudflare Quick Tunnel is only a temporary preview. Vercel Hobby daemon quota lasts about 17.5 days for the 1 GiB simulator, so it cannot satisfy the required continuous match through 31 January. The Vercel Hobby deployment is a live preview and stops simulating when the monthly quota is consumed.
