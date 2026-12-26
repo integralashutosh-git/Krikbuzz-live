@@ -33,3 +33,10 @@ build/
 
 ### VS Code ###
 .vscode/
+
+# Local Netlify folder
+.netlify
+
+node_modules/
+# Bundled by scripts/build-netlify.mjs
+web/identity.js
