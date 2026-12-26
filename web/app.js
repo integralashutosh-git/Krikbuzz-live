@@ -1,6 +1,10 @@
 const $ = id => document.getElementById(id);
 const backend = (window.KRIKBUZZ_API_BASE || '').replace(/\/$/, '');
-const state = { seq: 0, balls: [], score: null, socket: null, token: localStorage.getItem('kb_token'), user: JSON.parse(localStorage.getItem('kb_user') || 'null'), bucket: null, authMode: 'signup', reconnect: 1000, wicketAlerts: localStorage.getItem('kb_wicket_alerts') === 'on', recognition: null };
+// Set by the Netlify build: live updates are polled and accounts use Netlify Identity.
+const onNetlify = window.KRIKBUZZ_NETLIFY === true;
+let identityModule;
+const identity = () => identityModule ??= import('/identity.js');
+const state = { chatId: 0, seq: 0, balls: [], score: null, socket: null, token: localStorage.getItem('kb_token'), user: JSON.parse(localStorage.getItem('kb_user') || 'null'), bucket: null, authMode: 'signup', reconnect: 1000, wicketAlerts: localStorage.getItem('kb_wicket_alerts') === 'on', recognition: null };
 const api = async (path, options = {}) => {
   const response = await fetch(`${backend}${path}`, { ...options, headers: { 'Content-Type': 'application/json', ...(state.token ? { Authorization: `Bearer ${state.token}` } : {}), ...(options.headers || {}) } });
   let data = null;
@@ -92,16 +96,16 @@ function deliveryNode(ball) {
   const desc = document.createElement('p'); desc.textContent = ball.commentary || 'Delivery recorded.';
   body.append(top, desc); item.append(body); return item;
 }
-function addBall(ball, live = false) {
+function addBall(ball, live = false, refresh = true) {
   if (!ball || !Number.isInteger(Number(ball.seq)) || ball.seq <= state.seq) return;
   state.seq = Number(ball.seq); state.balls.unshift(ball); state.balls = state.balls.slice(0, 60);
   const feed = $('feed'); if (feed.querySelector('.empty')) feed.replaceChildren();
   feed.prepend(deliveryNode(ball)); while (feed.children.length > 60) feed.lastChild.remove();
   $('lastUpdated').textContent = `Updated ${time(ball.time)}`;
   if (ball.score) renderScore(ball.score);
-  else api('/api/matches/demo/score').then(renderScore).catch(() => {});
+  else if (refresh) api('/api/matches/demo/score').then(renderScore).catch(() => {});
   if (live && ball.wicket) notifyWicket(ball);
-  if (ball.legal && ball.ball === 6) loadLeaderboard();
+  if (live && ball.legal && ball.ball === 6) loadLeaderboard();
 }
 function showOfflineNotice() {
   $('lastUpdated').textContent = navigator.onLine ? $('lastUpdated').textContent : 'Offline · showing saved score and ball feed';
@@ -118,9 +122,27 @@ function chatNode(message) {
   p.append(name, stamp, document.createTextNode(message.text)); return p;
 }
 function addChat(message) {
+  state.chatId = Math.max(state.chatId, Number(message.id) || 0);
   const area = $('chatMessages'); if (area.querySelector(`[data-id="${message.id}"]`)) return;
   if (area.querySelector('.small-empty')) area.replaceChildren();
   area.append(chatNode(message)); while (area.children.length > 50) area.firstChild.remove(); area.scrollTop = area.scrollHeight;
+}
+async function poll() {
+  let delay = 5000;
+  // A hidden tab only keeps polling, slowly, when it has wicket alerts to deliver.
+  if (document.hidden) delay = 30000;
+  if (!document.hidden || state.wicketAlerts) {
+    try {
+      const update = await api(`/api/matches/demo/updates?since=${state.seq}&chatSince=${state.chatId}`);
+      setConnection(true);
+      update.balls.forEach(ball => addBall(ball, true, false));
+      renderScore(update.score);
+      update.chat.forEach(addChat);
+      state.reconnect = 1000;
+    } catch { setConnection(false); delay = Math.max(delay, state.reconnect = Math.min(state.reconnect * 1.7, 30000)); }
+  }
+  clearTimeout(state.pollTimer);
+  state.pollTimer = setTimeout(poll, delay);
 }
 function connect() {
   const endpoint = new URL(backend || location.origin);
@@ -148,14 +170,23 @@ async function bootstrap() {
   updateAccount();
   const [score, feed, chat] = await Promise.allSettled([api('/api/matches/demo/score'), api('/api/matches/demo/balls?since=0'), api('/api/matches/demo/chat')]);
   if (score.status === 'fulfilled') renderScore(score.value); else showOfflineNotice();
-  if (feed.status === 'fulfilled') feed.value.balls.slice(-60).forEach(addBall);
+  if (feed.status === 'fulfilled') feed.value.balls.slice(-60).forEach(ball => addBall(ball, false, false));
   if (chat.status === 'fulfilled') chat.value.forEach(addChat);
   if (score.status === 'rejected') { setConnection(false); setMessage('predictionMessage', 'The match is loading. Live updates will reconnect.', true); }
-  connect(); loadLeaderboard();
+  loadLeaderboard();
   loadProviderMatches();
-  setInterval(() => api('/api/matches/demo/score').then(renderScore).catch(() => {}), 12000);
-  setInterval(loadLeaderboard, 15000);
-  setInterval(loadProviderMatches, 300000);
+  if (onNetlify) {
+    setConnection(score.status === 'fulfilled');
+    state.pollTimer = setTimeout(poll, 5000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) { clearTimeout(state.pollTimer); poll(); } });
+    setInterval(() => { if (!document.hidden) loadLeaderboard(); }, 60000);
+    setInterval(() => { if (!document.hidden) loadProviderMatches(); }, 300000);
+  } else {
+    connect();
+    setInterval(() => api('/api/matches/demo/score').then(renderScore).catch(() => {}), 12000);
+    setInterval(loadLeaderboard, 15000);
+    setInterval(loadProviderMatches, 300000);
+  }
   updateWicketButton();
 }
 
@@ -241,16 +272,52 @@ $('notificationButton').addEventListener('click', async () => {
   } catch { setMessage('voiceStatus', 'Browser notifications are unavailable.', true); }
 });
 window.addEventListener('offline', () => { setConnection(false); showOfflineNotice(); });
-window.addEventListener('online', () => { setConnection(state.socket?.readyState === WebSocket.OPEN); api('/api/matches/demo/score').then(renderScore).catch(() => {}); loadProviderMatches(); });
+window.addEventListener('online', () => { setConnection(onNetlify || state.socket?.readyState === WebSocket.OPEN); api('/api/matches/demo/score').then(renderScore).catch(() => {}); loadProviderMatches(); });
 document.querySelectorAll('[data-question]').forEach(button => button.addEventListener('click', () => { $('askInput').value = button.dataset.question; $('askForm').requestSubmit(); }));
-$('accountButton').addEventListener('click', () => { if (state.user) { state.user = null; state.token = null; localStorage.removeItem('kb_user'); localStorage.removeItem('kb_token'); updateAccount(); } else $('authDialog').showModal(); });
+$('accountButton').addEventListener('click', () => { if (state.user) { if (onNetlify) identity().then(({ logout }) => logout()).catch(() => {}); state.user = null; state.token = null; localStorage.removeItem('kb_user'); localStorage.removeItem('kb_token'); updateAccount(); } else $('authDialog').showModal(); });
 $('closeDialog').addEventListener('click', () => $('authDialog').close());
 $('authToggle').addEventListener('click', () => { state.authMode = state.authMode === 'signup' ? 'login' : 'signup'; const signup = state.authMode === 'signup'; $('authTitle').textContent = signup ? 'Create your fan account' : 'Welcome back'; $('authSubmit').firstChild.textContent = signup ? 'Create account ' : 'Log in '; $('authToggle').textContent = signup ? 'Already have an account? Log in' : 'New here? Create an account'; $('nameLabel').hidden = !signup; $('authName').required = signup; setMessage('authMessage', ''); });
+function setIdentityUser(user) {
+  state.user = user ? { id: user.id, email: user.email, name: user.name || user.email } : null;
+  updateAccount();
+}
+async function restoreIdentity() {
+  try {
+    const { getUser, handleAuthCallback } = await identity();
+    // Completes sign-in when the visitor arrives from the confirmation email.
+    const callback = await handleAuthCallback();
+    setIdentityUser(callback?.user || await getUser());
+  } catch (error) {
+    setIdentityUser(null);
+    setMessage('authMessage', error.message || 'That link could not be used. Please log in.', true);
+    $('authDialog').showModal();
+  }
+}
+async function submitIdentity(isSignup) {
+  const { signup, login } = await identity();
+  const email = $('authEmail').value.trim(), password = $('authPassword').value;
+  try {
+    const user = isSignup ? await signup(email, password, { full_name: $('authName').value.trim() }) : await login(email, password);
+    if (isSignup && !user.emailVerified) { setMessage('authMessage', 'Check your email and open the confirmation link to finish joining.'); return; }
+    setIdentityUser(user); $('authDialog').close(); $('authForm').reset(); setMessage('authMessage', '');
+  } catch (error) {
+    throw error.status === 401 ? new Error('Invalid email or password.') : error;
+  }
+}
 $('authForm').addEventListener('submit', async event => {
-  event.preventDefault(); const signup = state.authMode === 'signup'; const payload = { email: $('authEmail').value, password: $('authPassword').value };
+  event.preventDefault(); const signup = state.authMode === 'signup';
+  if (onNetlify) {
+    setMessage('authMessage', ''); $('authSubmit').disabled = true;
+    try { await submitIdentity(signup); }
+    catch (error) { setMessage('authMessage', error.message, true); }
+    finally { $('authSubmit').disabled = false; }
+    return;
+  }
+  const payload = { email: $('authEmail').value, password: $('authPassword').value };
   if (signup) payload.name = $('authName').value;
   try { const data = await api(`/api/auth/${signup ? 'signup' : 'login'}`, { method: 'POST', body: JSON.stringify(payload) }); state.token = data.token; state.user = data.user; localStorage.setItem('kb_token', data.token); localStorage.setItem('kb_user', JSON.stringify(data.user)); updateAccount(); $('authDialog').close(); $('authForm').reset(); }
   catch (error) { setMessage('authMessage', error.message, true); }
 });
+if (onNetlify) { state.token = null; state.user = null; restoreIdentity(); }
 bootstrap();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});

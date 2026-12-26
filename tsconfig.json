@@ -1,0 +1,7 @@
+{
+  "compilerOptions": {
+    "target": "ES2023", "module": "NodeNext", "moduleResolution": "NodeNext", "lib": ["ES2023", "DOM"],
+    "types": ["node", "@netlify/functions"], "strict": true, "noEmit": true, "skipLibCheck": true
+  },
+  "include": ["db", "netlify", "drizzle.config.ts"]
+}
