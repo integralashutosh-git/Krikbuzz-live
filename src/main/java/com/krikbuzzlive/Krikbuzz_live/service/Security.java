@@ -6,9 +6,12 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.Map;
+import java.security.SecureRandom;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Component;
@@ -20,9 +23,15 @@ public class Security {
     private final ObjectMapper json;
     private final BCryptPasswordEncoder passwords = new BCryptPasswordEncoder();
 
-    public Security(@Value("${app.jwt-secret}") String secret, ObjectMapper json) {
-        if (secret.length() < 32) throw new IllegalArgumentException("JWT_SECRET must be at least 32 characters");
-        this.secret = secret.getBytes(StandardCharsets.UTF_8);
+    public Security(@Value("${app.jwt-secret}") String secret, ObjectMapper json, Environment environment) {
+        String effectiveSecret = secret;
+        if (effectiveSecret.isBlank() && environment.acceptsProfiles(Profiles.of("hackathon"))) {
+            byte[] generated = new byte[32];
+            new SecureRandom().nextBytes(generated);
+            effectiveSecret = Base64.getEncoder().encodeToString(generated);
+        }
+        if (effectiveSecret.length() < 32) throw new IllegalArgumentException("JWT_SECRET must be at least 32 characters");
+        this.secret = effectiveSecret.getBytes(StandardCharsets.UTF_8);
         this.json = json;
     }
 

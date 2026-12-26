@@ -7,7 +7,7 @@ A mobile first cricket match centre with live score, persisted ball by ball feed
 1. Create an empty **public** GitHub repository after the brief unlock date and push this project.
 2. In Vercel, choose **Add New → Project**, import the GitHub repository, and keep the repository root as the project root.
 3. This repository's Vercel API uses the `hackathon` Spring profile. It needs no external PostgreSQL or Redis account; H2 stores demo data in memory and WebSocket fan-out stays in the API process.
-4. Add `JWT_SECRET` in Vercel Project Settings for Production, then deploy the `main` branch. `ADMIN_EMAIL` and `ADMIN_PASSWORD` are optional and only needed to seed an admin login.
+4. Deploy the `main` branch. `JWT_SECRET` is optional in the hackathon profile; if omitted, the API generates an in-memory secret at startup. `ADMIN_EMAIL` and `ADMIN_PASSWORD` are optional and only needed to seed an admin login.
 5. Run the health and WebSocket checks against the Vercel deployment URL.
 
 The project uses Vercel Services to route the web client and Java API on one origin. The API runs auth, match, fan, and hackathon Spring profiles together. Its container listens on port 80, Vercel's default container port. The simulator runs in that API process while the instance is active. The Vercel hackathon profile uses in-memory H2 and local WebSocket fan-out, so it needs no database or Redis environment variables.
@@ -18,7 +18,7 @@ This is a hackathon demo configuration. H2 data resets when a Vercel instance re
 
 | Variable | Value |
 | --- | --- |
-| `JWT_SECRET` | Random secret of at least 32 characters |
+| `JWT_SECRET` | Optional for the hackathon profile; when set, use at least 32 characters |
 | `ADMIN_EMAIL` | Optional private admin account email |
 | `ADMIN_PASSWORD` | Optional private admin password; startup creates or rotates the admin |
 | `GEMINI_API_KEY` | Optional Gemini key; use a newly issued key stored only in Vercel |

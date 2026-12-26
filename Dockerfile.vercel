@@ -11,4 +11,4 @@ ENV SPRING_PROFILES_ACTIVE=auth,match,fan,hackathon
 ENV SIMULATOR_ENABLED=true
 ENV PORT=80
 EXPOSE 80
-ENTRYPOINT ["java","-jar","/app/app.jar"]
+ENTRYPOINT ["java","-jar","/app/app.jar","--spring.profiles.active=auth,match,fan,hackathon","--SIMULATOR_ENABLED=true"]
